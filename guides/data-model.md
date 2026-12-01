@@ -13,7 +13,7 @@ One document per night.
 | `kind` | `"cook"` \| `"leftovers"` \| `"flex"` | Drives the colored chip and the "cook night 2 of 3" count |
 | `title` | string | "Chicken fajitas" |
 | `details` | string | One line under the title |
-| `recipe` | object | `{serves, time, oven?, ingredients: [], steps: [], tip}` |
+| `recipe` | object | `{serves, time, oven?, protein?, ingredients: [], steps: [], tip}`. `protein` is grams per portion: `{veg, meat}`, where `meat` is the total including the meat add-on. Meat add-on ingredients start with "Meat add-on:" |
 | `from` | string | Leftover nights only: the id of the cook meal, which links to its recipe |
 | `thaw` | string | Optional. What to move from freezer to fridge **the night before**, e.g. "the chicken breast (about 900 g)" |
 | `thawDone` | bool | Set when someone taps "Done, it's in the fridge" |
@@ -22,6 +22,17 @@ One document per night.
 
 ### `draft`
 The proposed next plan, in the same shape as `meals`. The Tuesday task writes it, you review it, and it becomes `meals` once it starts.
+
+### `lunches`
+Lunch ideas, not tied to a date: the household makes whichever fits what's in the fridge. Shown on the Lunch tab, sorted by `order`.
+
+| Field | Type | Notes |
+|---|---|---|
+| `title` | string | "Chickpea and feta power box" |
+| `details` | string | One line shown in the recipe sheet |
+| `tags` | string[] | Short labels such as "packable", "uses leftovers" |
+| `order` | number | Sort position on the Lunch tab |
+| `recipe` | object | Same shape as a meal's recipe, including `protein` |
 
 ### `history`
 Past meals, kept so ratings add up across plans.
