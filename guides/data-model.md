@@ -34,6 +34,16 @@ Lunch ideas, not tied to a date: the household makes whichever fits what's in th
 | `order` | number | Sort position on the Lunch tab |
 | `recipe` | object | Same shape as a meal's recipe, including `protein` |
 
+### `favorites`
+Recipes saved with the heart button, shown on the Favourites tab. Each is a copy, so it survives the meal moving to `history`. The document id is `fav-` plus the source id.
+
+| Field | Type | Notes |
+|---|---|---|
+| `title`, `details`, `tags`, `recipe` | | Copied from the meal or lunch when it was saved |
+| `kind` | `"dinner"` \| `"lunch"` | Where it came from |
+| `sourceId` | string | The meal or lunch id; notes on a favourite are stored against this id |
+| `at` | string | When it was saved |
+
 ### `history`
 Past meals, kept so ratings add up across plans.
 

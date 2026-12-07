@@ -124,7 +124,10 @@ h2{font-size:1.15rem;font-weight:700}
 
 /* bottom nav */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+@media (max-width:400px){.nav button{font-size:.68rem;letter-spacing:-.01em}}
+.iconbtn.fav.on{color:var(--basil)}
+.headbtns{display:flex;gap:2px;flex:none}
 .nav button{border:0;background:transparent;height:var(--nav-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.75rem;font-weight:700;color:var(--muted);position:relative}
 .nav button svg{width:22px;height:22px}
 .nav button[aria-current="page"]{color:var(--basil)}
@@ -185,7 +188,7 @@ h2{font-size:1.15rem;font-weight:700}
   .wrap{max-width:1280px;padding-inline:32px;padding-block:24px 40px}
   .checks{height:10px;background-size:10px 10px}
   h1{font-size:2.75rem}
-  .topline{padding-right:min(520px,46%);margin-bottom:24px}
+  .topline{margin-top:64px;margin-bottom:24px}
   .planrange{display:none}
   .today-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr);gap:28px;align-items:start}
   .today-grid>.tcol>.section:first-child,.today-grid>.tcol>.stack:first-child{margin-top:0}
@@ -203,6 +206,9 @@ h2{font-size:1.15rem;font-weight:700}
   .nav .badge{top:-7px;left:auto;right:-7px}
   .nav .fsbtn{display:flex;color:var(--muted)}
   .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}
+@media (min-width:960px) and (max-width:1199px){
+  .nav .fsbtn #fsLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 .toast{display:flex;align-items:center;gap:14px}
 .toast[hidden]{display:none}
@@ -276,6 +282,12 @@ h2{font-size:1.15rem;font-weight:700}
     <div id="lunchDyn"></div>
   </section>
 
+  <!-- FAVOURITES -->
+  <section class="view" id="v-fav" hidden>
+    <p class="muted" style="margin:0 0 12px;font-size:.92rem">Recipes you've saved with the heart. They stay here after the plan moves on.</p>
+    <div id="favDyn"></div>
+  </section>
+
   <!-- SHOPPING -->
   <section class="view" id="v-shop" hidden>
     <div id="shopStatus" class="stack" style="margin-bottom:20px" hidden></div>
@@ -339,6 +351,8 @@ h2{font-size:1.15rem;font-weight:700}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Plan</button>
     <button type="button" data-tab="lunch">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M9 7c0-1.5 1-1.5 1-3M14 7c0-1.5 1-1.5 1-3"/></svg>Lunch</button>
+    <button type="button" data-tab="fav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>Favourites</button>
     <button type="button" data-tab="shop">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8z"/><path d="M8.5 9 11 4M15.5 9 13 4"/></svg>Shopping<span class="badge" id="navBadge" hidden></span></button>
     <button type="button" data-tab="feedback">
@@ -389,7 +403,7 @@ h2{font-size:1.15rem;font-weight:700}
 
 <script>
 (function(){
-  const S = {meals:[],draft:[],history:[],lunches:[],notes:[],grocery:[],staples:[],freezer:[],ideas:[],plan:null,dplan:null,loaded:{}};
+  const S = {meals:[],draft:[],history:[],lunches:[],favorites:[],notes:[],grocery:[],staples:[],freezer:[],ideas:[],plan:null,dplan:null,loaded:{}};
   const checked = new Set(); let wakeLock = null, wantAwake = false;
   let db = null, dbState = "pending", readOnly = false, tab = "today", openId = null;
   const $ = id => document.getElementById(id);
@@ -408,7 +422,17 @@ h2{font-size:1.15rem;font-weight:700}
   const byDate = (a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
   const meals = () => S.meals.concat(S.draft).sort(byDate);
   const mealOn = k => meals().find(m=>m.date===k);
-  const findMeal = id => S.meals.find(x=>x.id===id) || S.draft.find(x=>x.id===id) || S.history.find(x=>x.id===id) || S.lunches.find(x=>x.id===id);
+  const findMeal = id => S.meals.find(x=>x.id===id) || S.draft.find(x=>x.id===id) || S.history.find(x=>x.id===id) || S.lunches.find(x=>x.id===id) || S.favorites.find(x=>x.id===id);
+  // A favourite is a saved copy of a recipe; sourceId points at the meal or lunch it came from.
+  const sourceOf = m => m._col==="favorites" ? (m.sourceId || m.id) : m.id;
+  const favFor = m => S.favorites.find(f => f.sourceId===sourceOf(m) || f.title===m.title);
+  const HEART_PATH = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
+  function heartBtn(m){
+    if(!m.recipe) return "";
+    const on = !!favFor(m);
+    return '<button type="button" class="iconbtn fav'+(on?' on':'')+'" data-act="fav" data-id="'+esc(m.id)+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove from favourites':'Save to favourites')+'">'+
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="'+HEART_PATH+'"/></svg></button>';
+  }
   // Per-portion nutrition. recipe.protein (grams) and recipe.kcal are {veg, meat};
   // "veg" is the shared vegetarian portion, "meat" the total including the meat add-on.
   function nutritionText(r, which){
@@ -504,7 +528,7 @@ h2{font-size:1.15rem;font-weight:700}
   function renderHeader(){
     const t = today();
     $("todayLabel").textContent = fmt(t,{weekday:"long",month:"short",day:"numeric"});
-    $("viewTitle").textContent = {today:"Tonight",plan:"Two-week plan",lunch:"Lunch ideas",shop:"Shopping",feedback:"Feedback"}[tab];
+    $("viewTitle").textContent = {today:"Tonight",plan:"Two-week plan",lunch:"Lunch ideas",fav:"Favourites",shop:"Shopping",feedback:"Feedback"}[tab];
     const ms = S.meals.slice().sort(byDate);
     if(ms.length){
       const a = ms[0].date, b = ms[ms.length-1].date;
@@ -652,6 +676,34 @@ h2{font-size:1.15rem;font-weight:700}
       : '<div class="empty">No lunch ideas yet. Ask Claude to add some.</div>';
   }
 
+  function renderFav(){
+    if(dbState==="none"){ $("favDyn").innerHTML = ""; return; }
+    if(!S.loaded.favorites){ $("favDyn").innerHTML = '<div class="empty">Loading favourites…</div>'; return; }
+    const fs = S.favorites.slice().sort((a,b)=>(a.title||"").localeCompare(b.title||""));
+    $("favDyn").innerHTML = fs.length ? '<ul class="days">'+fs.map(f=>{
+        const r = f.recipe || {}, pt = nutritionText(r,"veg"), pm = nutritionText(r,"meat");
+        return '<li class="day lunch"><button type="button" data-act="open" data-id="'+esc(f.id)+'">'+
+          '<span class="what"><span class="t">'+esc(f.title)+'</span><span class="sub">'+
+          '<span class="chip flex">'+(f.kind==="lunch"?"Lunch":"Dinner")+'</span>'+
+          (pt?'<span class="chip protein">'+esc(pt)+'</span>':'')+(pm?'<span class="muted" style="font-size:.8rem">with meat '+esc(pm.replace(/^≈ /,""))+'</span>':'')+
+          '</span></span><span class="chev" aria-hidden="true">›</span></button></li>'; }).join("")+'</ul>'
+      : '<div class="empty">Nothing saved yet. Open any recipe and tap the heart to keep it here.</div>';
+  }
+  async function toggleFav(id){
+    const m = findMeal(id); if(!m || !m.recipe) return;
+    const existing = favFor(m);
+    if(existing){
+      const ok = await save(()=>db.doc("favorites/"+existing.id).delete(), "Removed from favourites");
+      if(ok && m._col==="favorites") closeSheet();
+      return;
+    }
+    const src = sourceOf(m);
+    await save(()=>db.doc("favorites/fav-"+src).set({
+      title: m.title, details: m.details || "", tags: m.tags || [], recipe: m.recipe,
+      kind: m._col==="lunches" ? "lunch" : "dinner", sourceId: src, at: new Date().toISOString()
+    }), "Saved to favourites");
+  }
+
   function renderFeedback(){
     if(dbState==="none"){ ["ideasDyn","ratingsDyn"].forEach(i=>$(i).innerHTML=""); $("guideDyn").innerHTML=""; return; }
     if(dbState==="pending") return;
@@ -771,12 +823,12 @@ h2{font-size:1.15rem;font-weight:700}
   }
 
   function renderSheetNotes(m){
-    const ns = notesFor(m.id);
+    const ns = notesFor(sourceOf(m));
     $("sheetNotes").innerHTML = ns.length ? ns.map(n=>'<li><span class="txt">'+esc(n.text)+(n.at?'<time>'+new Date(n.at).toLocaleDateString("en-US",{month:"short",day:"numeric"})+'</time>':'')+'</span><button type="button" class="iconbtn" data-act="delNote" data-id="'+esc(n.id)+'" aria-label="Delete note">'+X+'</button></li>').join("") : '<li class="muted" style="background:transparent;padding-left:0">No notes yet.</li>';
   }
-  function renderLunchSheet(m){
-    $("sheetDyn").innerHTML = '<div class="head"><div><span class="eyebrow">Lunch idea</span><div class="meal-title" id="sheetTitle">'+esc(m.title)+'</div></div>'+
-      '<button type="button" class="iconbtn" data-act="close" aria-label="Close">'+X+'</button></div>'+
+  function renderLunchSheet(m, eyebrow){
+    $("sheetDyn").innerHTML = '<div class="head"><div><span class="eyebrow">'+esc(eyebrow)+'</span><div class="meal-title" id="sheetTitle">'+esc(m.title)+'</div></div>'+
+      '<span class="headbtns">'+heartBtn(m)+'<button type="button" class="iconbtn" data-act="close" aria-label="Close">'+X+'</button></span></div>'+
       '<div class="stack" style="margin-top:10px">'+
       ((m.tags||[]).length?'<div style="display:flex;gap:6px;flex-wrap:wrap">'+m.tags.map(t=>'<span class="chip flex">'+esc(t)+'</span>').join("")+'</div>':'')+
       (m.details?'<p>'+esc(m.details)+'</p>':'')+'</div>'+recipeHtml(m);
@@ -787,10 +839,11 @@ h2{font-size:1.15rem;font-weight:700}
   function renderSheet(){
     const m = openId && findMeal(openId);
     if(!m){ closeSheet(); return; }
-    if(m._col==="lunches"){ renderLunchSheet(m); return; }
+    if(m._col==="lunches"){ renderLunchSheet(m, "Lunch idea"); return; }
+    if(m._col==="favorites"){ renderLunchSheet(m, m.kind==="lunch" ? "Favourite lunch" : "Favourite dinner"); return; }
     const next = mealOn(addDays(m.date,1));
     let h = '<div class="head"><div><span class="eyebrow">'+fmt(m.date,{weekday:"long",month:"short",day:"numeric"})+'</span><div class="meal-title" id="sheetTitle">'+esc(m.title)+'</div></div>'+
-      '<button type="button" class="iconbtn" data-act="close" aria-label="Close">'+X+'</button></div>'+
+      '<span class="headbtns">'+heartBtn(m)+'<button type="button" class="iconbtn" data-act="close" aria-label="Close">'+X+'</button></span></div>'+
       '<div class="stack" style="margin-top:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+chip(m.kind)+(m.kind==="cook"?'<span class="muted" style="font-size:.85rem">Cook night '+cookNo(m)+'</span>':'')+'</div>'+
       (m.details?'<p>'+esc(m.details)+'</p>':'');
     if(m.from){ const src = findMeal(m.from); if(src && src.recipe) h += '<button type="button" class="btn small ghost" style="align-self:flex-start" data-act="open" data-id="'+esc(src.id)+'">See '+fmt(src.date,{weekday:"long"})+'\'s recipe</button>'; }
@@ -811,14 +864,14 @@ h2{font-size:1.15rem;font-weight:700}
   }
 
   function render(){
-    renderHeader(); renderToday(); renderPlan(); renderLunch(); renderShop(); renderFeedback();
+    renderHeader(); renderToday(); renderPlan(); renderLunch(); renderFav(); renderShop(); renderFeedback();
     if(pendingOpen) restoreSheet();
     if(openId) renderSheet();
   }
 
   function setTab(t){
     tab = t;
-    ["today","plan","lunch","shop","feedback"].forEach(x=>{ $("v-"+x).hidden = x!==t; });
+    ["today","plan","lunch","fav","shop","feedback"].forEach(x=>{ $("v-"+x).hidden = x!==t; });
     document.querySelectorAll(".nav button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
     renderHeader(); window.scrollTo(0,0);
     try{ history.replaceState(null,"","#"+t); }catch(e){}
@@ -844,7 +897,7 @@ h2{font-size:1.15rem;font-weight:700}
   }
   // Reopen only once every collection a meal can live in has loaded, or the sheet would close itself.
   function restoreSheet(){
-    if(!["meals","draft","history","lunches"].every(c=>S.loaded[c])) return;
+    if(!["meals","draft","history","lunches","favorites"].every(c=>S.loaded[c])) return;
     const id = pendingOpen; pendingOpen = null;
     if(!findMeal(id)) return;
     openSheet(id);
@@ -888,6 +941,7 @@ h2{font-size:1.15rem;font-weight:700}
     else if(act==="fullscreen") toggleFullscreen();
     else if(act==="copy") copyOrder();
     else if(act==="copyIng") copyIngredients(id);
+    else if(act==="fav") toggleFav(id);
     else if(act==="closeCopy"){ $("copyScrim").hidden = true; $("copySheet").hidden = true; }
     else if(act==="push") pushBack(id, +b.dataset.n);
     else if(act==="undo"){ const fn = toastUndo; toastUndo = null; $("toast").hidden = true; if(fn) fn(); }
@@ -921,7 +975,8 @@ h2{font-size:1.15rem;font-weight:700}
   }));
   $("noteForm").addEventListener("submit", async e=>{
     e.preventDefault(); const text = $("noteInput").value.trim(); if(!text || !openId) return;
-    if(await save(()=>db.collection("notes").add({meal:openId, text, at:new Date().toISOString()}), "Note saved")) $("noteInput").value = "";
+    const om = findMeal(openId), noteFor = om ? sourceOf(om) : openId;
+    if(await save(()=>db.collection("notes").add({meal:noteFor, text, at:new Date().toISOString()}), "Note saved")) $("noteInput").value = "";
   });
   $("ideaForm").addEventListener("submit", async e=>{
     e.preventDefault(); const text = $("addIdea").value.trim(); if(!text) return;
@@ -932,7 +987,7 @@ h2{font-size:1.15rem;font-weight:700}
     if(await save(()=>db.collection("freezer").add({name, at:new Date().toISOString()}), "Added to the freezer list")) $("addFreezer").value = "";
   });
 
-  const TABS = ["today","plan","lunch","shop","feedback"], ui0 = loadUi(), h0 = (location.hash||"").slice(1);
+  const TABS = ["today","plan","lunch","fav","shop","feedback"], ui0 = loadUi(), h0 = (location.hash||"").slice(1);
   if(ui0){
     (ui0.checked||[]).forEach(k=>checked.add(k));
     pendingOpen = ui0.openId || null; pendingScroll = ui0.sheetScroll || 0;
@@ -954,7 +1009,7 @@ h2{font-size:1.15rem;font-weight:700}
       const user = await window.claude.use("user");
       if(user && user.can){ const w = await user.can("data.write"); if(w===false) readOnly = true; }
     }catch(e){}
-    ["meals","draft","history","lunches","notes","grocery","staples","freezer","ideas"].forEach(c=>{
+    ["meals","draft","history","lunches","favorites","notes","grocery","staples","freezer","ideas"].forEach(c=>{
       db.collection(c).onSnapshot(snap=>{
         S[c] = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id, _col:c})); S.loaded[c] = true; render();
       }, err=>{ S.loaded[c] = true; render(); });
