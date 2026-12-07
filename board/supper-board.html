@@ -409,8 +409,17 @@ h2{font-size:1.15rem;font-weight:700}
   const meals = () => S.meals.concat(S.draft).sort(byDate);
   const mealOn = k => meals().find(m=>m.date===k);
   const findMeal = id => S.meals.find(x=>x.id===id) || S.draft.find(x=>x.id===id) || S.history.find(x=>x.id===id) || S.lunches.find(x=>x.id===id);
-  // Protein per portion, as {veg, meat} grams; "meat" is the total with the meat add-on.
-  const proteinText = p => !p || !p.veg ? "" : "≈ "+p.veg+" g protein"+(p.meat ? " · "+p.meat+" g with meat" : "");
+  // Per-portion nutrition. recipe.protein (grams) and recipe.kcal are {veg, meat};
+  // "veg" is the shared vegetarian portion, "meat" the total including the meat add-on.
+  function nutritionText(r, which){
+    const k = r && r.kcal && r.kcal[which], p = r && r.protein && r.protein[which];
+    if(!k && !p) return "";
+    return "≈ "+[k ? k+" kcal" : "", p ? p+" g protein" : ""].filter(Boolean).join(" · ");
+  }
+  function nutritionFacts(r){
+    const v = nutritionText(r,"veg"), m = nutritionText(r,"meat");
+    return [v ? "Per portion: "+v : "", m ? "With meat: "+m : ""].filter(Boolean);
+  }
   const mref = m => db.doc((m._col||"meals")+"/"+m.id);
   const status = () => (S.plan && S.plan.status) || "active";
   const proposed = m => m && m._col==="draft" && status()==="drafted";
@@ -633,10 +642,11 @@ h2{font-size:1.15rem;font-weight:700}
     if(!S.loaded.lunches){ $("lunchDyn").innerHTML = '<div class="empty">Loading lunch ideas…</div>'; return; }
     const ls = S.lunches.slice().sort((a,b)=>(a.order||0)-(b.order||0));
     $("lunchDyn").innerHTML = ls.length ? '<ul class="days">'+ls.map(l=>{
-        const r = l.recipe || {}, pt = proteinText(r.protein);
+        const r = l.recipe || {}, pt = nutritionText(r,"veg"), pm = nutritionText(r,"meat");
         return '<li class="day lunch"><button type="button" data-act="open" data-id="'+esc(l.id)+'">'+
           '<span class="what"><span class="t">'+esc(l.title)+'</span><span class="sub">'+
-          (pt?'<span class="chip protein">'+esc(pt)+'</span>':'')+(r.time?'<span class="muted" style="font-size:.8rem">'+esc(r.time)+'</span>':'')+
+          (pt?'<span class="chip protein">'+esc(pt)+'</span>':'')+(pm?'<span class="muted" style="font-size:.8rem">with meat '+esc(pm.replace(/^≈ /,""))+'</span>':'')+
+          (r.time?'<span class="muted" style="font-size:.8rem">'+esc(r.time)+'</span>':'')+
           (l.tags||[]).map(t=>'<span class="chip flex">'+esc(t)+'</span>').join("")+
           '</span></span><span class="chev" aria-hidden="true">›</span></button></li>'; }).join("")+'</ul>'
       : '<div class="empty">No lunch ideas yet. Ask Claude to add some.</div>';
@@ -697,7 +707,7 @@ h2{font-size:1.15rem;font-weight:700}
 
   function recipeHtml(m){
     const r = m.recipe; if(!r) return "";
-    const fx = [r.serves?"Serves "+r.serves:"", r.time||"", r.oven?"Oven "+r.oven:"", proteinText(r.protein)].filter(Boolean);
+    const fx = [r.serves?"Serves "+r.serves:"", r.time||"", r.oven?"Oven "+r.oven:""].concat(nutritionFacts(r)).filter(Boolean);
     let h = '<div class="recipe"><div class="section-head"><h2>Recipe</h2><button type="button" class="btn small ghost" data-act="awake" aria-pressed="'+(!!wakeLock)+'">'+(wakeLock?"Screen stays on":"Keep screen on")+'</button></div>';
     if(fx.length) h += '<div class="rfacts">'+fx.map(f=>'<span class="fact">'+esc(f)+'</span>').join("")+'</div>';
     h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="eyebrow">Ingredients · tap as you go</span>'+

@@ -13,7 +13,7 @@ One document per night.
 | `kind` | `"cook"` \| `"leftovers"` \| `"flex"` | Drives the colored chip and the "cook night 2 of 3" count |
 | `title` | string | "Chicken fajitas" |
 | `details` | string | One line under the title |
-| `recipe` | object | `{serves, time, oven?, protein?, ingredients: [], steps: [], tip}`. `protein` is grams per portion: `{veg, meat}`, where `meat` is the total including the meat add-on. Meat add-on ingredients start with "Meat add-on:" |
+| `recipe` | object | `{serves, time, oven?, protein?, kcal?, ingredients: [], steps: [], tip}`. `protein` (grams) and `kcal` are per portion: `{veg, meat}`, where `meat` is the total including the meat add-on. Meat add-on ingredients start with "Meat add-on:" |
 | `from` | string | Leftover nights only: the id of the cook meal, which links to its recipe |
 | `thaw` | string | Optional. What to move from freezer to fridge **the night before**, e.g. "the chicken breast (about 900 g)" |
 | `thawDone` | bool | Set when someone taps "Done, it's in the fridge" |
