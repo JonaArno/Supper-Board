@@ -3,7 +3,7 @@
 Use this setup if you'd rather not run the board as a Claude artifact. It's the same `board/supper-board.html`; a small adapter ([`server/public/claude-supabase.js`](../server/public/claude-supabase.js)) points its database calls at Supabase, and [`server/index.js`](../server/index.js) serves it.
 
 - **Data:** one Supabase table, `docs`, with one row per document (`meals/m01`, `plan/current`, …). The fields are the same ones listed in [data-model.md](data-model.md).
-- **Who can get in:** people sign in with an email link or code. Only emails in `allowed_emails` can read or write anything. Row-level security in the database enforces this, so knowing the URL isn't enough.
+- **Who can get in:** people sign in with their email and a password, or with an email link. Only emails in `allowed_emails` can read or write anything. Row-level security in the database enforces this, so knowing the URL isn't enough.
 - **Live updates:** Supabase Realtime, so a change on one phone shows up on the tablet.
 
 ## 1. Supabase
@@ -26,7 +26,7 @@ Then go to **Authentication → URL Configuration**:
 
 Without this, the sign-in link sends people to `localhost`.
 
-Optional, but useful for phones and a wall tablet: go to **Authentication → Emails → Magic Link** and add `{{ .Token }}` to the template, e.g. `Or enter this code: {{ .Token }}`. On iPhone, a board added to the Home Screen doesn't share its sign-in with Safari, so tapping the link signs in Safari instead of the app. Typing the code signs in the app itself.
+**Passwords, for phones and a wall tablet.** On iPhone, a board added to the Home Screen doesn't share its sign-in with Safari, so an email link signs in Safari instead of the app. So each person signs in once with an email link in Safari; the board then asks them to set a password, which works everywhere after that, including the Home Screen app. To change a password later, open the board with `#set-password` at the end of its address. (Supabase only lets you edit email templates, for example to add a sign-in code, after you set up custom SMTP.)
 
 ## 2. Railway
 
