@@ -158,6 +158,11 @@
   // ---------- sign-in gate ----------
   var resolveDb, dbReady = new Promise(function (r) { resolveDb = r; });
   var currentUser = null, opened = false;
+  // Read before the board script rewrites the hash to its current tab.
+  var wantSetPassword = location.hash === "#set-password";
+  // A Home Screen web app keeps its own sign-in, separate from Safari, so email links can't sign it in.
+  var standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
 
   var gate = null;
   function gateEl() {
@@ -190,32 +195,55 @@
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
-  function showEmailForm(msg) {
-    render('<p>Sign in with your email. We\'ll send you a link.</p>' +
+  function showEmailForm(msg, email) {
+    render('<p>Sign in with your email and password.</p>' +
       (msg ? '<p class="err" role="alert">' + esc(msg) + '</p>' : '') +
-      '<form id="sbEmailForm"><input id="sbEmail" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email address">' +
-      '<button class="btn" type="submit">Send sign-in link</button></form>');
-    var f = document.getElementById("sbEmailForm");
+      '<form id="sbPwForm"><input id="sbEmail" type="email" autocomplete="email" required placeholder="you@example.com" aria-label="Email address" value="' + esc(email || "") + '">' +
+      '<input id="sbPassword" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Password">' +
+      '<button class="btn" type="submit">Sign in</button></form>' +
+      '<p>No password yet? ' + (standalone
+        ? 'Open the board in Safari, sign in there with an email link, and set a password. Then sign in here.'
+        : 'Sign in with an email link once, then set a password.') + '</p>' +
+      '<button type="button" class="linkbtn" id="sbLink">Email me a sign-in link</button>');
+    var f = document.getElementById("sbPwForm");
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var email = document.getElementById("sbEmail").value.trim().toLowerCase();
-      if (!email) return;
-      var btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Sending…";
-      sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname } }).then(function (res) {
-        if (res.error) {
-          var m = /rate/i.test(res.error.message) ? "Too many sign-in emails just now. Wait a few minutes and try again." : res.error.message;
-          showEmailForm(m);
-        } else showCodeForm(email);
+      var em = document.getElementById("sbEmail").value.trim().toLowerCase();
+      var pw = document.getElementById("sbPassword").value;
+      if (!em || !pw) return;
+      var btn = f.querySelector("button"); btn.disabled = true; btn.textContent = "Signing in…";
+      sb.auth.signInWithPassword({ email: em, password: pw }).then(function (res) {
+        if (!res.error) return; // onAuthStateChange opens the board
+        var m = /invalid login credentials/i.test(res.error.message)
+          ? "Wrong email or password. If you haven't set a password yet, sign in with an email link first."
+          : /rate/i.test(res.error.message) ? "Too many attempts just now. Wait a few minutes and try again." : res.error.message;
+        showEmailForm(m, em);
       });
+    });
+    document.getElementById("sbLink").addEventListener("click", function () {
+      var em = document.getElementById("sbEmail").value.trim().toLowerCase();
+      if (!em) { showEmailForm("Enter your email first.", ""); return; }
+      sendLink(em);
+    });
+  }
+  function sendLink(email) {
+    render('<p>Sending a sign-in link to <b>' + esc(email) + '</b>…</p>');
+    sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname } }).then(function (res) {
+      if (res.error) {
+        var m = /rate/i.test(res.error.message) ? "Too many sign-in emails just now. Wait a few minutes and try again." : res.error.message;
+        showEmailForm(m, email);
+      } else showCodeForm(email);
     });
   }
   function showCodeForm(email, msg) {
-    render('<p>We sent a sign-in email to <b>' + esc(email) + '</b>. Open the link on this device, or type the code from the email here.</p>' +
+    render('<p>We sent a sign-in email to <b>' + esc(email) + '</b>. ' + (standalone
+        ? 'The link opens in Safari, not in this Home Screen app: sign in there and set a password, then come back here.'
+        : 'Open the link on this device, or type the code from the email here if it has one.') + '</p>' +
       (msg ? '<p class="err" role="alert">' + esc(msg) + '</p>' : '') +
       '<form id="sbCodeForm"><input id="sbCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the email" aria-label="Code from the email">' +
       '<button class="btn" type="submit">Sign in</button></form>' +
-      '<button type="button" class="linkbtn" id="sbBack">Use a different email</button>');
-    document.getElementById("sbBack").addEventListener("click", function () { showEmailForm(); });
+      '<button type="button" class="linkbtn" id="sbBack">Back to password sign-in</button>');
+    document.getElementById("sbBack").addEventListener("click", function () { showEmailForm("", email); });
     document.getElementById("sbCodeForm").addEventListener("submit", function (e) {
       e.preventDefault();
       var token = document.getElementById("sbCode").value.replace(/\s+/g, "");
@@ -225,6 +253,39 @@
       });
     });
   }
+  var PW_DISMISS_KEY = "supper-board-pw-prompt", PW_DISMISS_DAYS = 14;
+  function shouldAskPassword(u) {
+    if (wantSetPassword) return true;
+    if (u && u.user_metadata && u.user_metadata.has_password) return false;
+    try { var t = Number(localStorage.getItem(PW_DISMISS_KEY) || 0); return Date.now() - t > PW_DISMISS_DAYS * 864e5; } catch (e) { return true; }
+  }
+  function showSetPassword(msg) {
+    render('<p>Set a password so you can sign in from the Home Screen app or a tablet without an email link.</p>' +
+      (msg ? '<p class="err" role="alert">' + esc(msg) + '</p>' : '') +
+      '<form id="sbSetPw"><input id="sbNewPw" type="password" autocomplete="new-password" required minlength="8" placeholder="New password (at least 8 characters)" aria-label="New password">' +
+      '<input id="sbNewPw2" type="password" autocomplete="new-password" required minlength="8" placeholder="Repeat the password" aria-label="Repeat the password">' +
+      '<button class="btn" type="submit">Save password</button></form>' +
+      '<button type="button" class="linkbtn" id="sbPwLater">Not now</button>');
+    document.getElementById("sbPwLater").addEventListener("click", function () {
+      try { localStorage.setItem(PW_DISMISS_KEY, String(Date.now())); } catch (e) {}
+      wantSetPassword = false; gate.hidden = true;
+    });
+    document.getElementById("sbSetPw").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var a = document.getElementById("sbNewPw").value, b = document.getElementById("sbNewPw2").value;
+      if (a.length < 8) { showSetPassword("Use at least 8 characters."); return; }
+      if (a !== b) { showSetPassword("The two passwords don't match."); return; }
+      var btn = this.querySelector("button"); btn.disabled = true; btn.textContent = "Saving…";
+      sb.auth.updateUser({ password: a, data: { has_password: true } }).then(function (res) {
+        if (res.error) { showSetPassword(/same|different from the old/i.test(res.error.message) ? "That's already your password. Choose a new one, or tap Not now." : res.error.message); return; }
+        wantSetPassword = false;
+        render('<p>Password saved. You can now sign in with your email and this password, including from the Home Screen app.</p>' +
+          '<button type="button" class="btn" id="sbPwDone">Go to the board</button>');
+        document.getElementById("sbPwDone").addEventListener("click", function () { gate.hidden = true; });
+      });
+    });
+  }
+
   function showNotAllowed(email) {
     render('<p class="err" role="alert">' + esc(email) + ' isn\'t on this household\'s list, so the board stays locked.</p>' +
       '<p>Ask whoever set up the board to add this email.</p>' +
@@ -251,6 +312,7 @@
         if (gate) gate.hidden = true;
         startRealtime();
         resolveDb(db);
+        if (shouldAskPassword(session.user)) showSetPassword();
       });
     });
   }
