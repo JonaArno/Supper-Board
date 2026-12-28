@@ -20,6 +20,14 @@ const SUPABASE_KEY = (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABA
 const read = (p) => fs.readFileSync(path.join(ROOT, p));
 const supabaseJs = read("node_modules/@supabase/supabase-js/dist/umd/supabase.js");
 const adapterJs = read("server/public/claude-supabase.js");
+const manifest = read("server/public/manifest.webmanifest");
+// App icons: Home Screen (iPhone uses apple-touch-icon), Android manifest and browser tab.
+const icons = {
+  "/apple-touch-icon.png": ["image/png", read("server/public/icons/apple-touch-icon.png")],
+  "/icons/icon-192.png": ["image/png", read("server/public/icons/icon-192.png")],
+  "/icons/icon-512.png": ["image/png", read("server/public/icons/icon-512.png")],
+  "/icons/icon.svg": ["image/svg+xml", read("server/public/icons/icon.svg")],
+};
 const board = read("board/supper-board.html").toString("utf8");
 
 // JSON inside a <script> tag: escape "<" so a value can never close the tag.
@@ -33,6 +41,10 @@ const page = `<!doctype html>
 <meta name="theme-color" content="#FBF4EA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Supper Board">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="manifest" href="/manifest.webmanifest">
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
@@ -63,7 +75,11 @@ const routes = {
   "/vendor/supabase.js": () => [200, "text/javascript; charset=utf-8", supabaseJs],
   "/claude-supabase.js": () => [200, "text/javascript; charset=utf-8", adapterJs],
   "/healthz": () => [200, "text/plain; charset=utf-8", "ok"],
+  "/manifest.webmanifest": () => [200, "application/manifest+json; charset=utf-8", manifest],
+  // Browsers ask for /favicon.ico by default; answer with the PNG icon.
+  "/favicon.ico": () => [200, "image/png", icons["/icons/icon-192.png"][1]],
 };
+for (const [p, [type, body]] of Object.entries(icons)) routes[p] = () => [200, type, body];
 
 http
   .createServer((req, res) => {

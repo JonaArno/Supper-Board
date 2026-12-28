@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Supper Board app icon: a steaming bowl on the board's tomato red, with its check strip. -->
+  <rect width="512" height="512" fill="#B5322A"/>
+  <g fill="#FFF8F0">
+    <rect x="0" y="0" width="32" height="32"/><rect x="64" y="0" width="32" height="32"/>
+    <rect x="128" y="0" width="32" height="32"/><rect x="192" y="0" width="32" height="32"/>
+    <rect x="256" y="0" width="32" height="32"/><rect x="320" y="0" width="32" height="32"/>
+    <rect x="384" y="0" width="32" height="32"/><rect x="448" y="0" width="32" height="32"/>
+    <rect x="32" y="32" width="32" height="32"/><rect x="96" y="32" width="32" height="32"/>
+    <rect x="160" y="32" width="32" height="32"/><rect x="224" y="32" width="32" height="32"/>
+    <rect x="288" y="32" width="32" height="32"/><rect x="352" y="32" width="32" height="32"/>
+    <rect x="416" y="32" width="32" height="32"/><rect x="480" y="32" width="32" height="32"/>
+  </g>
+  <path d="M206 150c-20 24 20 40 0 66M256 132c-20 24 20 40 0 66M306 150c-20 24 20 40 0 66"
+        fill="none" stroke="#FCEEC2" stroke-width="18" stroke-linecap="round"/>
+  <g fill="#FFF8F0">
+    <rect x="104" y="246" width="304" height="28" rx="14"/>
+    <path d="M122 268h268a134 134 0 0 1-268 0z"/>
+    <rect x="200" y="386" width="112" height="24" rx="12"/>
+  </g>
+</svg>
