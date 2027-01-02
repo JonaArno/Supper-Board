@@ -24,15 +24,18 @@ One document per night.
 The proposed next plan, in the same shape as `meals`. The Tuesday task writes it, you review it, and it becomes `meals` once it starts.
 
 ### `lunches`
-Lunch ideas, not tied to a date: the household makes whichever fits what's in the fridge. Shown on the Lunch tab, sorted by `order`.
+Lunch ideas, not tied to a date: the household makes whichever fits what's in the fridge. Shown in the Lunch section of the Ideas tab, sorted by `order`.
 
 | Field | Type | Notes |
 |---|---|---|
 | `title` | string | "Chickpea and feta power box" |
 | `details` | string | One line shown in the recipe sheet |
 | `tags` | string[] | Short labels such as "packable", "uses leftovers" |
-| `order` | number | Sort position on the Lunch tab |
+| `order` | number | Sort position within its section |
 | `recipe` | object | Same shape as a meal's recipe, including `protein` |
+
+### `breakfasts`
+High-protein breakfast ideas, in the same shape as `lunches`. Shown in the Breakfast section at the top of the Ideas tab, sorted by `order`. Favourites of these get `kind: "breakfast"`.
 
 ### `favorites`
 Recipes saved with the heart button, shown on the Favourites tab. Each is a copy, so it survives the meal moving to `history`. The document id is `fav-` plus the source id.
